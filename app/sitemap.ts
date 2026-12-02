@@ -3,9 +3,9 @@ import { listFranchiseCities } from "@/lib/franchise-cities";
 import { listPublishedBlogPaths } from "@/lib/public-blogs";
 import { listPublishedJobPaths } from "@/lib/public-jobs";
 
-// Do not prerender at build time — crawling all published jobs exceeds Vercel's 60s
-// static generation timeout and fails the production build.
-export const dynamic = "force-dynamic";
+// ISR: rebuild at most hourly. force-dynamic made every bot hit re-crawl jobs/blogs
+// and drove Fluid Active CPU. First request after expiry regenerates; CDN serves cache.
+export const revalidate = 3600;
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://www.earlyjobs.ai";
 
@@ -33,6 +33,40 @@ const routes = [
   "/sales-marketing-recruitment",
   "/hr-executive-recruitment-services",
   "/top-executive-recruitment-firm",
+  "/ai-recruiting-automation-healthcare-staffing",
+  "/ai-recruiting-automation-manufacturing",
+  "/ai-recruiting-automation-ev-manufacturing",
+  "/pharmaceutical-manufacturing-recruitment",
+  "/electronics-manufacturing-recruitment",
+  "/solar-renewable-energy-recruitment",
+  "/wind-energy-workforce-recruitment",
+  "/ev-automotive-manufacturing-recruitment",
+  "/diagnostic-centre-lab-recruitment",
+  "/industrial-maintenance-technician-recruitment",
+  "/warehouse-distribution-centre-recruitment",
+  "/battery-manufacturing-recruitment",
+  "/food-processing-fmcg-manufacturing-recruitment",
+  "/construction-infrastructure-recruitment",
+  "/medical-device-manufacturing-recruitment",
+  "/semiconductor-electronics-component-recruitment",
+  "/textile-apparel-manufacturing-recruitment",
+  "/resources/manpower-requisition-template",
+  "/resources/bulk-hiring-checklist",
+  "/resources/90-day-workforce-hiring-plan",
+  "/resources/interview-scheduling-template",
+  "/resources/recruitment-agency-evaluation-scorecard",
+  "/recruiting-roi-calculator",
+  "/salary-benchmark-tool",
+  "/tools/cost-per-hire-calculator",
+  "/tools/employee-attrition-cost-calculator",
+  "/tools/recruitment-funnel-calculator",
+  "/tools/vacancy-cost-calculator",
+  "/tools/job-description-generator",
+  "/tools/salary-benchmarking-planner",
+  "/tools/interview-scorecard-generator",
+  "/tools/recruitment-budget-calculator",
+  "/tools/time-to-hire-calculator",
+  "/compare/recruitment-agency-vs-in-house-hiring",
   "/global-recruitment",
   "/recruitment-process-outsourcing",
   "/gcc-hiring-solutions",
