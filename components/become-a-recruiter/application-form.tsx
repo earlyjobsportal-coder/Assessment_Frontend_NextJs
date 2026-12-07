@@ -58,7 +58,7 @@ function BackLink() {
     <Link
       href="/become-a-recruiter"
       aria-label="Back"
-      className="mb-6 inline-flex size-10 items-center justify-center rounded-full border border-black/10 text-neutral-950 transition-colors hover:bg-neutral-50"
+      className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-black/10 text-neutral-950 transition-colors hover:bg-neutral-50"
     >
       <svg viewBox="0 0 24 24" className="size-4" fill="none" aria-hidden>
         <path
@@ -77,11 +77,13 @@ function ApplyHeading() {
   return (
     <header>
       <p className="text-sm font-medium text-brand">Application</p>
-      <h1 className="mt-2 text-[2rem] font-semibold leading-[1.1] tracking-[-0.045em] text-neutral-950 sm:text-[2.75rem]">
+      <div className="mt-4 flex items-center gap-4">
         <BackLink />
-        Apply to Become a Recruiter
-      </h1>
-      <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-600">
+        <h1 className="text-[2rem] font-semibold leading-[1.1] tracking-[-0.045em] text-neutral-950 sm:text-[2.75rem]">
+          Apply to Become a Recruiter
+        </h1>
+      </div>
+      <p className="mt-4 max-w-xl text-sm leading-6 text-neutral-600">
         Interested in working on recruitment requirements through EarlyJobs? Complete the
         application form with accurate information about your background and recruitment interests.
       </p>

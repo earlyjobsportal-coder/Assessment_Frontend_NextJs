@@ -173,9 +173,7 @@ export default async function JobPage({
       <article className="rounded-2xl bg-white p-5 shadow-[0_10px_40px_rgba(23,23,23,0.06)] ring-1 ring-black/[0.05] sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-4">
-            {job.logoUrl ? (
-              <img src={job.logoUrl} alt="" className="size-12 shrink-0 rounded-xl object-cover ring-1 ring-black/[0.06]" />
-            ) : null}
+            <CompanyLogo src={job.logoUrl} name={job.company} className="size-12 shrink-0 rounded-xl" />
             <div className="min-w-0">
               <p className="text-[11px] font-medium tracking-[0.14em] text-neutral-400 uppercase">{job.company}</p>
               <h1 className="mt-1 text-[22px] font-medium leading-tight tracking-[-0.03em] text-neutral-950">{job.title}</h1>
@@ -269,7 +267,7 @@ export default async function JobPage({
                   prefetch={false}
                   className="flex h-[70px] cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl px-2.5 py-2 ring-1 ring-black/[0.06] transition-colors hover:bg-neutral-50"
                 >
-                  <CompanyLogo src={item.logoUrl} />
+                  <CompanyLogo src={item.logoUrl} name={item.company} />
                   <span className="min-w-0">
                     <span className="block truncate text-[13px] font-medium text-neutral-950">{item.title}</span>
                     <span className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-neutral-500">
