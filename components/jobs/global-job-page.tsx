@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { ApplyJob } from "@/components/jobs/apply-job";
+import { CompanyLogo } from "@/components/jobs/company-logo";
 import type { GlobalJobDetail } from "@/lib/global-job";
 
 function Icon({ children }: { children: ReactNode }) {
@@ -56,9 +58,16 @@ export function GlobalJobPage({ job }: { job: GlobalJobDetail }) {
   return (
     <main className="mx-auto w-full max-w-[42rem] px-4 py-8 sm:px-6 sm:py-12">
       <header className="flex items-start gap-3">
-        {job.logoUrl ? (
-          <img src={job.logoUrl} alt="" className="size-11 shrink-0 rounded-xl object-cover ring-1 ring-black/[0.06]" />
-        ) : null}
+        <Link
+          href="/jobs"
+          aria-label="Back"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-black/10 text-neutral-950 transition-colors hover:bg-neutral-50"
+        >
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" aria-hidden>
+            <path d="M15 6 9 12l6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </Link>
+        <CompanyLogo src={job.logoUrl} name={job.company} className="size-11 shrink-0 rounded-xl" />
         <div className="min-w-0">
           {job.company ? <p className="text-[13px] text-neutral-500">{job.company}</p> : null}
           <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] text-neutral-950">{job.title}</h1>
