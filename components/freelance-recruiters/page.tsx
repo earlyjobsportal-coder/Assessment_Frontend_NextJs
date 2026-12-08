@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { NetworkMetricList } from "@/components/network-metric-list";
 import { Reveal } from "@/components/ui/reveal";
 import { earlyJobsContact } from "@/lib/contact";
-import { portalApiUrl } from "@/lib/portal-api";
+import { portalFrontendUrl } from "@/lib/portal-api";
 import { trackEvent } from "@/lib/track-event";
 
 const applyHref = "/become-a-recruiter/apply";
@@ -704,7 +704,7 @@ export function FreelanceRecruitersPage({
               <button
                 type="button"
                 onClick={() => {
-                  window.location.assign(portalApiUrl("/global/signup"));
+                  window.location.assign(portalFrontendUrl("/global/signup"));
                 }}
                 className="h-11 cursor-pointer rounded-full bg-brand px-4 text-sm font-medium text-white transition-colors hover:bg-[#d85c42]"
               >
@@ -716,6 +716,15 @@ export function FreelanceRecruitersPage({
                 className="h-11 cursor-pointer rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-50"
               >
                 Fresher
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.assign(portalFrontendUrl("/global/signup"));
+                }}
+                className="h-11 cursor-pointer rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-50 sm:col-span-2"
+              >
+                Agency
               </button>
             </div>
           </div>
