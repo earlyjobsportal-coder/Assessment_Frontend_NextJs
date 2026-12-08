@@ -10,3 +10,10 @@ export function portalApiUrl(path: string) {
   const suffix = path.startsWith("/") ? path : `/${path}`;
   return `${portalApiBase()}${suffix}`;
 }
+
+/** Portal app origin, without `/api`. Set `NEXT_PUBLIC_FRONTEND_URL_2_0` for the recruiter signup page. */
+export function portalFrontendUrl(path: string) {
+  const configured = process.env.NEXT_PUBLIC_FRONTEND_URL_2_0?.trim().replace(/\/$/, "") || "";
+  const suffix = path.startsWith("/") ? path : `/${path}`;
+  return `${configured}${suffix}`;
+}

@@ -2,9 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { NetworkMetricList } from "@/components/network-metric-list";
 import { Reveal } from "@/components/ui/reveal";
 import { earlyJobsContact } from "@/lib/contact";
+import { portalFrontendUrl } from "@/lib/portal-api";
 import { trackEvent } from "@/lib/track-event";
 
 const applyHref = "/become-a-recruiter/apply";
@@ -217,6 +220,19 @@ export function FreelanceRecruitersPage({
 }: {
   metrics?: { value: string; label: string }[] | null;
 }) {
+  const router = useRouter();
+  const [askExperience, setAskExperience] = useState(false);
+
+  function openRecruiterChoice(ctaId: string, location: string) {
+    trackEvent("cta_click", { cta_id: ctaId, audience: "recruiter", location });
+    const source = new URLSearchParams(window.location.search).get("source");
+    if (source === "portal") {
+      router.push(applyHref);
+      return;
+    }
+    setAskExperience(true);
+  }
+
   return (
     <main className="relative bg-white text-neutral-950">
       <section>
@@ -235,19 +251,13 @@ export function FreelanceRecruitersPage({
             </p>
             <NetworkMetricList metrics={metrics} />
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                href={applyHref}
-                onClick={() =>
-                  trackEvent("cta_click", {
-                    cta_id: "recruiter_apply_hero",
-                    audience: "recruiter",
-                    location: "hero",
-                  })
-                }
-                className={btn}
+              <button
+                type="button"
+                onClick={() => openRecruiterChoice("recruiter_apply_hero", "hero")}
+                className={`${btn} cursor-pointer`}
               >
                 Apply to Become a Recruiter
-              </Link>
+              </button>
               <a href={whatsappHref} onClick={() => onWhatsapp("recruiter_whatsapp_hero")} className={btnGhost}>
                 Chat on WhatsApp
               </a>
@@ -489,9 +499,13 @@ export function FreelanceRecruitersPage({
                 arrangements are subject to the applicable programme terms.
               </p>
             </div>
-            <Link href={applyHref} className={`${btn} mt-8`}>
+            <button
+              type="button"
+              onClick={() => openRecruiterChoice("recruiter_apply_earnings", "earnings")}
+              className={`${btn} mt-8 cursor-pointer`}
+            >
               Apply to Become a Recruiter
-            </Link>
+            </button>
             <p className="mt-4 max-w-lg text-[12px] leading-5 text-neutral-400">
               Applying does not guarantee acceptance, mandate allocation, placements, or income.
             </p>
@@ -605,9 +619,13 @@ export function FreelanceRecruitersPage({
             network that brings people, hiring opportunities and technology together.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href={applyHref} className={btn}>
+            <button
+              type="button"
+              onClick={() => openRecruiterChoice("recruiter_apply_footer", "footer")}
+              className={`${btn} cursor-pointer`}
+            >
               Apply to Become a Recruiter
-            </Link>
+            </button>
             <a href={whatsappHref} onClick={() => onWhatsapp("recruiter_whatsapp_footer")} className={btnGhost}>
               Chat with a recruiter on WhatsApp
             </a>
@@ -644,9 +662,13 @@ export function FreelanceRecruitersPage({
         </div>
       </section>
       <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-black/10 bg-white p-3 sm:hidden">
-        <Link href={applyHref} className={`${btn} flex-1`}>
+        <button
+          type="button"
+          onClick={() => openRecruiterChoice("recruiter_apply_sticky", "sticky")}
+          className={`${btn} flex-1 cursor-pointer`}
+        >
           Apply
-        </Link>
+        </button>
         <a
           href={whatsappHref}
           onClick={() => onWhatsapp("recruiter_whatsapp_sticky")}
@@ -655,6 +677,59 @@ export function FreelanceRecruitersPage({
           WhatsApp
         </a>
       </div>
+      {askExperience ? (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 px-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="recruiter-experience-title"
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-[0_24px_80px_rgba(23,23,23,0.22)]"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <h2 id="recruiter-experience-title" className="text-lg font-semibold tracking-[-0.02em] text-neutral-950">
+                Are you an experienced recruiter or a fresher?
+              </h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setAskExperience(false)}
+                className="cursor-pointer text-neutral-500"
+              >
+                <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
+                  <path d="M3 3l10 10M13 3 3 13" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                </svg>
+              </button>
+            </div>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.assign(portalFrontendUrl("/global/signup"));
+                }}
+                className="h-11 cursor-pointer rounded-full bg-brand px-4 text-sm font-medium text-white transition-colors hover:bg-[#d85c42]"
+              >
+                Experienced recruiter
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push(applyHref)}
+                className="h-11 cursor-pointer rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-50"
+              >
+                Fresher
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.assign(portalFrontendUrl("/global/signup"));
+                }}
+                className="h-11 cursor-pointer rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-50 sm:col-span-2"
+              >
+                Agency
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }
