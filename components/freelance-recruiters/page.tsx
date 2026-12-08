@@ -700,21 +700,29 @@ export function FreelanceRecruitersPage({
                 </svg>
               </button>
             </div>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="mt-6 grid gap-3">
               <button
                 type="button"
                 onClick={() => {
                   window.location.assign(portalFrontendUrl("/global/signup"));
                 }}
-                className="h-11 cursor-pointer rounded-full bg-brand px-4 text-sm font-medium text-white transition-colors hover:bg-[#d85c42]"
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-brand px-4 text-sm font-medium text-white transition-colors hover:bg-[#d85c42]"
               >
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" aria-hidden>
+                  <path d="M8 7V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                  <path d="M4 7h16v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                </svg>
                 Experienced recruiter
               </button>
               <button
                 type="button"
                 onClick={() => router.push(applyHref)}
-                className="h-11 cursor-pointer rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-50"
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-50"
               >
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" aria-hidden>
+                  <path d="m3 10 9-5 9 5-9 5-9-5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                  <path d="M7 12v4.2c1.8 1.2 8.2 1.2 10 0V12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
                 Fresher
               </button>
               <button
@@ -722,8 +730,12 @@ export function FreelanceRecruitersPage({
                 onClick={() => {
                   window.location.assign(portalFrontendUrl("/global/signup"));
                 }}
-                className="h-11 cursor-pointer rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-50 sm:col-span-2"
+                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-50"
               >
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" aria-hidden>
+                  <path d="M4 20V9l8-4 8 4v11" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                  <path d="M9 20v-5h6v5M9 11h.01M15 11h.01M9 15h.01M15 15h.01" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
                 Agency
               </button>
             </div>

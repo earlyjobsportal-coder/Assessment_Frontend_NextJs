@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Select, { type StylesConfig } from "react-select";
+import AsyncSelect from "react-select/async";
+import { indiaCountryCode, loadCountryOptions, type CountryCodeOption } from "@/components/contact/phone-field";
 
+const maxSkills = 20;
 const languages = ["English", "Hindi", "Tamil", "Telugu", "Kannada", "Malayalam", "Bengali", "Marathi", "Gujarati", "Punjabi"];
 const qualifications = [
   ["10th", "10th"],
@@ -60,6 +63,77 @@ const fieldSelectStyles: StylesConfig<{ value: string; label: string }, false> =
 const field =
   "mt-2 h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-300";
 
+const phoneCodeStyles: StylesConfig<CountryCodeOption, false> = {
+  control: (base) => ({
+    ...base,
+    minHeight: 40,
+    height: 40,
+    border: "none",
+    borderRadius: 6,
+    backgroundColor: "transparent",
+    boxShadow: "none",
+    cursor: "pointer",
+    fontSize: 14,
+  }),
+  valueContainer: (base) => ({ ...base, padding: "0 0 0 10px" }),
+  singleValue: (base) => ({ ...base, margin: 0, color: "#0a0a0a" }),
+  input: (base) => ({ ...base, margin: 0, padding: 0, color: "#0a0a0a" }),
+  indicatorsContainer: (base) => ({ ...base, height: 40 }),
+  dropdownIndicator: (base) => ({ ...base, color: "#737373", padding: "0 4px" }),
+  indicatorSeparator: () => ({ display: "none" }),
+  menuPortal: (base) => ({ ...base, zIndex: 90 }),
+  menu: (base) => ({
+    ...base,
+    width: 280,
+    borderRadius: 6,
+    overflow: "hidden",
+    border: "1px solid rgba(0,0,0,0.08)",
+    boxShadow: "0 12px 32px rgba(23,23,23,0.08)",
+  }),
+  option: (base, state) => ({
+    ...base,
+    fontSize: 14,
+    cursor: "pointer",
+    backgroundColor: state.isSelected ? "#ea6a4e" : state.isFocused ? "#f5f5f5" : "#fff",
+    color: state.isSelected ? "#fff" : "#171717",
+  }),
+  noOptionsMessage: (base) => ({ ...base, fontSize: 13 }),
+};
+
+function phoneMaxDigits(dialCode: string) {
+  return dialCode === "+91" ? 10 : 15;
+}
+
+function phoneError(dialCode: string, national: string) {
+  if (dialCode === "+91") {
+    return /^[6-9]\d{9}$/.test(national) ? "" : "Enter a valid 10-digit phone number";
+  }
+  const max = phoneMaxDigits(dialCode);
+  return new RegExp(`^\\d{4,${max}}$`).test(national) ? "" : "Enter a valid phone number";
+}
+
+function submittedPhone(dialCode: string, national: string) {
+  return dialCode === "+91" ? national : `${dialCode}${national}`;
+}
+
+function savedCountry(saved: SavedApplication | null): CountryCodeOption {
+  const dialCode = saved?.phoneCode && /^\+\d{1,4}$/.test(saved.phoneCode) ? saved.phoneCode : "+91";
+  const code = saved?.phoneCountry && /^[A-Z]{2}$/.test(saved.phoneCountry) ? saved.phoneCountry : "IN";
+  if (dialCode === "+91" && code === "IN") return indiaCountryCode;
+  return {
+    value: code,
+    label: dialCode,
+    dialCode,
+    name: saved?.phoneCountryName || code,
+    flag: indiaCountryCode.flag && code === "IN" ? indiaCountryCode.flag : flagFromCode(code),
+  };
+}
+
+function flagFromCode(iso: string) {
+  if (!/^[A-Z]{2}$/.test(iso)) return "";
+  return [...iso].map((char) => String.fromCodePoint(127397 + char.charCodeAt(0))).join("");
+}
+
 function keepDigits(event: React.FormEvent<HTMLInputElement>) {
   const input = event.currentTarget;
   const digits = input.value.replace(/\D/g, "");
@@ -73,6 +147,9 @@ type SavedApplication = {
   fatherName: string;
   email: string;
   phone: string;
+  phoneCode: string;
+  phoneCountry: string;
+  phoneCountryName: string;
   dateOfBirth: string;
   gender: string;
   aadharNumber: string;
@@ -104,7 +181,12 @@ function readSavedApplication(): SavedApplication | null {
       fullName: text(parsed.fullName),
       fatherName: text(parsed.fatherName),
       email: text(parsed.email),
-      phone: text(parsed.phone).replace(/\D/g, "").slice(0, 10),
+      phoneCode: /^\+\d{1,4}$/.test(text(parsed.phoneCode)) ? text(parsed.phoneCode) : "+91",
+      phoneCountry: /^[A-Z]{2}$/.test(text(parsed.phoneCountry)) ? text(parsed.phoneCountry) : "IN",
+      phoneCountryName: text(parsed.phoneCountryName),
+      phone: text(parsed.phone)
+        .replace(/\D/g, "")
+        .slice(0, text(parsed.phoneCode) === "+91" || !text(parsed.phoneCode) ? 10 : 15),
       dateOfBirth: text(parsed.dateOfBirth),
       gender,
       aadharNumber: text(parsed.aadharNumber).replace(/\D/g, "").slice(0, 12),
@@ -112,7 +194,7 @@ function readSavedApplication(): SavedApplication | null {
       currentLocation: text(parsed.currentLocation),
       experienceYears: text(parsed.experienceYears).replace(/\D/g, ""),
       experienceMonths: text(parsed.experienceMonths).replace(/\D/g, ""),
-      skills: asStrings(parsed.skills),
+      skills: asStrings(parsed.skills).slice(0, maxSkills),
       spokenLanguages: asStrings(parsed.spokenLanguages).filter((language) => languages.includes(language)),
       workMode: asStrings(parsed.workMode).filter((mode) => modeValues.has(mode)),
     };
@@ -173,14 +255,51 @@ export function ApplyJob({
   const requestId = useRef(0);
   const [skill, setSkill] = useState("");
   const [skills, setSkills] = useState<string[]>([]);
+  const [skillMatches, setSkillMatches] = useState<string[]>([]);
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const skillSearchId = useRef(0);
   const [spoken, setSpoken] = useState<string[]>([]);
   const [languagesOpen, setLanguagesOpen] = useState(false);
   const [modes, setModes] = useState<string[]>([]);
   const [resumeName, setResumeName] = useState("");
   const [gender, setGender] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [country, setCountry] = useState<CountryCodeOption>(indiaCountryCode);
   const [qualification, setQualification] = useState("");
   const [draft, setDraft] = useState<SavedApplication | null>(null);
   const [formKey, setFormKey] = useState(0);
+
+  useEffect(() => {
+    const query = skill.trim();
+    if (!shown || !query || skills.length >= maxSkills) {
+      setSkillMatches([]);
+      setSkillsOpen(false);
+      return;
+    }
+
+    const id = ++skillSearchId.current;
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({ search: query, limit: "10" });
+      fetch(`/api/skills?${params}`)
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body: { data?: { name?: string; label?: string }[] } | null) => {
+          if (skillSearchId.current !== id) return;
+          const chosen = new Set(skills.map((item) => item.toLowerCase()));
+          const matches = (body?.data ?? [])
+            .map((item) => (item.label || item.name || "").trim())
+            .filter((name, index, all) => name && !chosen.has(name.toLowerCase()) && all.findIndex((item) => item.toLowerCase() === name.toLowerCase()) === index);
+          setSkillMatches(matches);
+          setSkillsOpen(matches.length > 0);
+        })
+        .catch(() => {
+          if (skillSearchId.current !== id) return;
+          setSkillMatches([]);
+          setSkillsOpen(false);
+        });
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [skill, shown, skills]);
 
   if (!open) {
     return (
@@ -190,11 +309,15 @@ export function ApplyJob({
     );
   }
 
-  function addSkill() {
-    const next = skill.trim();
-    if (!next || skills.includes(next)) return;
-    setSkills((current) => [...current, next]);
+  function addSkill(name?: string) {
+    const next = (name ?? skill).trim();
+    if (!next || skills.length >= maxSkills || skills.some((item) => item.toLowerCase() === next.toLowerCase())) return;
+    setSkills((current) =>
+      current.length >= maxSkills || current.some((item) => item.toLowerCase() === next.toLowerCase()) ? current : [...current, next],
+    );
     setSkill("");
+    setSkillMatches([]);
+    setSkillsOpen(false);
   }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -204,7 +327,7 @@ export function ApplyJob({
     const fullName = String(form.get("fullName") ?? "").trim();
     const fatherName = String(form.get("fatherName") ?? "").trim();
     const email = String(form.get("email") ?? "").trim();
-    const phone = String(form.get("phone") ?? "").trim();
+    const phone = phoneNumber;
     const dateOfBirth = String(form.get("dateOfBirth") ?? "");
     const gender = String(form.get("gender") ?? "");
     const highestQualification = String(form.get("highestQualification") ?? "");
@@ -214,16 +337,18 @@ export function ApplyJob({
     const resume = form.get("resume");
 
     if (!fullName) return setError("Full name is required");
-    if (!modes.length) return setError("At least one work mode is required");
+    if (!global && !modes.length) return setError("At least one work mode is required");
     if (!fatherName) return setError("Father name is required");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError("Enter a valid email address");
-    if (!/^[6-9]\d{9}$/.test(phone)) return setError("Enter a valid 10-digit phone number");
+    const invalidPhone = phoneError(country.dialCode, phone);
+    if (invalidPhone) return setError(invalidPhone);
     if (!dateOfBirth) return setError("Date of birth is required");
     if (!gender) return setError("Gender is required");
     if (!highestQualification) return setError("Highest qualification is required");
     if (!currentLocation) return setError("Current location is required");
     if (!years && !months) return setError("Experience is required");
     if (!skills.length) return setError("At least one skill is required");
+    if (skills.length > maxSkills) return setError("You can add up to 20 skills");
     if (!spoken.length) return setError("At least one spoken language is required");
     if (resume instanceof File && resume.size > 3 * 1024 * 1024) return setError("Resume must be 3MB or smaller");
 
@@ -233,7 +358,8 @@ export function ApplyJob({
       fullName,
       email,
       fatherName,
-      phone,
+      phone: submittedPhone(country.dialCode, phone),
+      phoneCode: country.dialCode,
       dateOfBirth,
       gender: gender.charAt(0).toUpperCase() + gender.slice(1),
       highestQualification,
@@ -242,7 +368,7 @@ export function ApplyJob({
       totalExperienceYears: years ? Number(years) : 0,
       totalExperienceMonths: months ? Number(months) : 0,
       skills,
-      workMode: modes,
+      ...(global ? {} : { workMode: modes }),
       isExternalJob: external,
       ...(aadhar ? { aadharNumber: aadhar } : {}),
     };
@@ -271,6 +397,9 @@ export function ApplyJob({
           fatherName,
           email,
           phone,
+          phoneCode: country.dialCode,
+          phoneCountry: country.value,
+          phoneCountryName: country.name,
           dateOfBirth,
           gender,
           aadharNumber: aadhar,
@@ -303,11 +432,15 @@ export function ApplyJob({
     const saved = readSavedApplication();
     setDraft(saved);
     setGender(saved?.gender ?? "");
+    setPhoneNumber(saved?.phone ?? "");
+    setCountry(savedCountry(saved));
     setQualification(saved?.highestQualification ?? "");
-    setSkills(saved?.skills ?? []);
+    setSkills((saved?.skills ?? []).slice(0, maxSkills));
     setSpoken(saved?.spokenLanguages ?? []);
     setModes(saved?.workMode ?? []);
     setSkill("");
+    setSkillMatches([]);
+    setSkillsOpen(false);
     setResumeName("");
     setLanguagesOpen(false);
     setResult(null);
@@ -403,9 +536,67 @@ export function ApplyJob({
                     <Field label="Email ID" required>
                       <input name="email" type="email" autoComplete="email" placeholder="Ex: example@email.com" defaultValue={draft?.email ?? ""} className={field} />
                     </Field>
-                    <Field label="Phone Number" required>
-                      <input name="phone" inputMode="numeric" autoComplete="tel" maxLength={10} placeholder="Ex: 9876543210" defaultValue={draft?.phone ?? ""} className={field} />
-                    </Field>
+                    <div>
+                      <span className="block text-sm font-medium text-neutral-700">
+                        Phone Number<span className="text-red-500"> *</span>
+                      </span>
+                      <div className="mt-2 flex h-10 items-center rounded-md border border-neutral-200 bg-white focus-within:border-neutral-300">
+                        <div className="w-[7.25rem] shrink-0">
+                          <AsyncSelect<CountryCodeOption, false>
+                            instanceId="apply-country-code"
+                            inputId="apply-country-code"
+                            aria-label="Country code"
+                            value={country}
+                            defaultOptions
+                            cacheOptions
+                            loadOptions={loadCountryOptions}
+                            isSearchable
+                            placeholder="+91"
+                            styles={phoneCodeStyles}
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
+                            menuPlacement="auto"
+                            filterOption={() => true}
+                            onChange={(next) => {
+                              if (!next) return;
+                              setCountry(next);
+                              setPhoneNumber((current) => current.slice(0, phoneMaxDigits(next.dialCode)));
+                            }}
+                            formatOptionLabel={(item, { context }) =>
+                              context === "menu" ? (
+                                <span className="flex items-center gap-2">
+                                  <span aria-hidden className="w-5 shrink-0">
+                                    {item.flag}
+                                  </span>
+                                  <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                                  <span className={item.value === country.value ? "text-white/80" : "text-neutral-400"}>
+                                    {item.dialCode}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span>
+                                  <span aria-hidden>{item.flag} </span>
+                                  {item.dialCode}
+                                </span>
+                              )
+                            }
+                          />
+                        </div>
+                        <span aria-hidden className="h-4 w-px shrink-0 bg-neutral-200" />
+                        <input
+                          name="phone"
+                          inputMode="numeric"
+                          autoComplete="tel-national"
+                          maxLength={phoneMaxDigits(country.dialCode)}
+                          placeholder="Ex: 9876543210"
+                          value={phoneNumber}
+                          onChange={(event) =>
+                            setPhoneNumber(event.target.value.replace(/\D/g, "").slice(0, phoneMaxDigits(country.dialCode)))
+                          }
+                          className="h-10 min-w-0 flex-1 bg-transparent px-3 text-sm text-neutral-950 outline-none placeholder:text-neutral-400"
+                        />
+                      </div>
+                    </div>
                     <Field label="Date of Birth" required>
                       <input name="dateOfBirth" type="date" defaultValue={draft?.dateOfBirth ?? ""} className={field} />
                     </Field>
@@ -460,26 +651,28 @@ export function ApplyJob({
                         </label>
                       </div>
                     </fieldset>
-                    <fieldset className="sm:col-span-2">
-                      <legend className="text-sm font-medium text-neutral-700">Preferred Work Mode</legend>
-                      <div className="mt-2 flex flex-wrap gap-5">
-                        {workModes.map(([value, label]) => (
-                          <label key={value} className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
-                            <input
-                              type="checkbox"
-                              checked={modes.includes(value)}
-                              onChange={(event) =>
-                                setModes((current) =>
-                                  event.target.checked ? [...current, value] : current.filter((item) => item !== value),
-                                )
-                              }
-                              className="size-4 accent-[#ea6a4e]"
-                            />
-                            {label}
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
+                    {global ? null : (
+                      <fieldset className="sm:col-span-2">
+                        <legend className="text-sm font-medium text-neutral-700">Preferred Work Mode</legend>
+                        <div className="mt-2 flex flex-wrap gap-5">
+                          {workModes.map(([value, label]) => (
+                            <label key={value} className="flex cursor-pointer items-center gap-2 text-sm text-neutral-700">
+                              <input
+                                type="checkbox"
+                                checked={modes.includes(value)}
+                                onChange={(event) =>
+                                  setModes((current) =>
+                                    event.target.checked ? [...current, value] : current.filter((item) => item !== value),
+                                  )
+                                }
+                                className="size-4 accent-[#ea6a4e]"
+                              />
+                              {label}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    )}
                     <div className="sm:col-span-2">
                       <span className="block text-sm font-medium text-neutral-700">
                         Skills<span className="text-red-500"> *</span>
@@ -487,26 +680,71 @@ export function ApplyJob({
                       <div className="relative mt-2">
                         <input
                           value={skill}
+                          role="combobox"
+                          aria-expanded={skillsOpen}
+                          aria-autocomplete="list"
+                          disabled={skills.length >= maxSkills}
                           onChange={(event) => setSkill(event.target.value)}
                           onKeyDown={(event) => {
                             if (event.key === "Enter") {
                               event.preventDefault();
                               addSkill();
                             }
+                            if (event.key === "Escape") setSkillsOpen(false);
                           }}
                           placeholder="Ex: MS Excel"
-                          className="h-10 w-full rounded-md border border-neutral-200 px-3 pr-20 text-sm outline-none placeholder:text-neutral-400 focus:border-neutral-300"
+                          className="h-10 w-full rounded-md border border-neutral-200 px-3 pr-20 text-sm outline-none placeholder:text-neutral-400 focus:border-neutral-300 disabled:bg-neutral-50 disabled:text-neutral-400"
                         />
                         <button
                           type="button"
-                          onClick={addSkill}
-                          className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-sm text-neutral-800"
+                          onClick={() => addSkill()}
+                          disabled={skills.length >= maxSkills}
+                          className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-sm text-neutral-800 disabled:cursor-not-allowed disabled:text-neutral-400"
                         >
                           + Add
                         </button>
+                        {skillsOpen ? (
+                          <ul className="absolute z-20 mt-1 max-h-52 w-full overflow-auto rounded-md border border-neutral-200 bg-white py-1 shadow-lg">
+                            {skillMatches.map((name) => (
+                              <li key={name}>
+                                <button
+                                  type="button"
+                                  onClick={() => addSkill(name)}
+                                  className="block w-full cursor-pointer px-3 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-50"
+                                >
+                                  {name}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
                       </div>
-                      <p className="mt-1 text-xs text-neutral-400">Type a Skill and click &apos;Add&apos; button to add it to the list</p>
-                      {skills.length ? <p className="mt-2 text-sm text-neutral-700">{skills.join(", ")}</p> : null}
+                      <p className="mt-1 text-xs text-neutral-400">
+                        {skills.length >= maxSkills
+                          ? "You can add up to 20 skills"
+                          : "Type a Skill and click 'Add' button to add it to the list"}
+                      </p>
+                      {skills.length ? (
+                        <ul className="mt-2 flex flex-wrap gap-2">
+                          {skills.map((name) => (
+                            <li key={name}>
+                              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-1 pr-1.5 pl-3 text-sm text-neutral-800">
+                                <span className="min-w-0 wrap-anywhere">{name}</span>
+                                <button
+                                  type="button"
+                                  aria-label={`Remove ${name}`}
+                                  onClick={() => setSkills((current) => current.filter((item) => item !== name))}
+                                  className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-200 hover:text-neutral-950"
+                                >
+                                  <svg viewBox="0 0 16 16" className="size-3" aria-hidden="true">
+                                    <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                                  </svg>
+                                </button>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
                     </div>
                     <label className="sm:col-span-2">
                       <span className="block text-sm font-medium text-neutral-700">Resume (PDF/DOC/DOCX) (Optional, Max 3MB)</span>
@@ -569,14 +807,14 @@ export function ApplyJob({
                       <button
                         type="button"
                         onClick={closeDialog}
-                        className="h-9 cursor-pointer rounded-md border border-neutral-300 bg-white px-4 text-sm text-neutral-800"
+                        className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-neutral-300 bg-white px-5 text-sm font-medium text-neutral-950 transition-colors hover:bg-neutral-50"
                       >
                         Back
                       </button>
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="h-9 cursor-pointer rounded-md border border-neutral-950 bg-white px-4 text-sm font-medium text-neutral-950 disabled:opacity-60"
+                        className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-brand px-5 text-sm font-medium text-white transition-colors hover:bg-[#d85c42] disabled:opacity-60"
                       >
                         {submitting ? "Submitting" : "Submit"}
                       </button>

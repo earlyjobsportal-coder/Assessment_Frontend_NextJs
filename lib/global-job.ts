@@ -70,6 +70,8 @@ export type GlobalJobDetail = {
   visa?: string;
   workPolicy?: string;
   employment?: string;
+  mode?: string;
+  experience?: string;
   location?: string;
   locationNote?: string;
   techStack: string[];

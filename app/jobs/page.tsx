@@ -75,7 +75,7 @@ export default async function JobsPage({
                 <ul className="job-list mt-4 flex min-h-0 flex-1 flex-col gap-2 lg:overflow-y-auto">
                   {jobs.map((job) => (
                     <li key={job.id}>
-                      <JobListingCard job={job} />
+                      <JobListingCard job={job} returnTo={jobsPageHref(result.page, filters)} />
                     </li>
                   ))}
                 </ul>
