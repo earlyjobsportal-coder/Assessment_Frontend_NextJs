@@ -8,7 +8,6 @@ import AsyncSelect from "react-select/async";
 import { indiaCountryCode, loadCountryOptions, type CountryCodeOption } from "@/components/contact/phone-field";
 
 const maxSkills = 20;
-const languages = ["English", "Hindi", "Tamil", "Telugu", "Kannada", "Malayalam", "Bengali", "Marathi", "Gujarati", "Punjabi"];
 const qualifications = [
   ["10th", "10th"],
   ["12th", "12th"],
@@ -154,7 +153,9 @@ type SavedApplication = {
   gender: string;
   aadharNumber: string;
   highestQualification: string;
-  currentLocation: string;
+  addressLine1: string;
+  addressLine2: string;
+  pin: string;
   experienceYears: string;
   experienceMonths: string;
   skills: string[];
@@ -170,7 +171,7 @@ function readSavedApplication(): SavedApplication | null {
   try {
     const raw = localStorage.getItem(APPLICATION_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SavedApplication>;
+    const parsed = JSON.parse(raw) as Partial<SavedApplication> & { currentLocation?: string };
     const text = (value: unknown) => (typeof value === "string" ? value : "");
     const gender = genderOptions.some((option) => option.value === parsed.gender) ? parsed.gender ?? "" : "";
     const highestQualification = qualificationOptions.some((option) => option.value === parsed.highestQualification)
@@ -191,11 +192,13 @@ function readSavedApplication(): SavedApplication | null {
       gender,
       aadharNumber: text(parsed.aadharNumber).replace(/\D/g, "").slice(0, 12),
       highestQualification,
-      currentLocation: text(parsed.currentLocation),
+      addressLine1: text(parsed.addressLine1) || text(parsed.currentLocation),
+      addressLine2: text(parsed.addressLine2),
+      pin: text(parsed.pin).replace(/\D/g, "").slice(0, 6),
       experienceYears: text(parsed.experienceYears).replace(/\D/g, ""),
       experienceMonths: text(parsed.experienceMonths).replace(/\D/g, ""),
       skills: asStrings(parsed.skills).slice(0, maxSkills),
-      spokenLanguages: asStrings(parsed.spokenLanguages).filter((language) => languages.includes(language)),
+      spokenLanguages: asStrings(parsed.spokenLanguages),
       workMode: asStrings(parsed.workMode).filter((mode) => modeValues.has(mode)),
     };
   } catch {
@@ -258,8 +261,13 @@ export function ApplyJob({
   const [skillMatches, setSkillMatches] = useState<string[]>([]);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const skillSearchId = useRef(0);
+  const skillFieldRef = useRef<HTMLDivElement>(null);
   const [spoken, setSpoken] = useState<string[]>([]);
+  const [languageQuery, setLanguageQuery] = useState("");
+  const [languageMatches, setLanguageMatches] = useState<string[]>([]);
   const [languagesOpen, setLanguagesOpen] = useState(false);
+  const languageSearchId = useRef(0);
+  const languageFieldRef = useRef<HTMLDivElement>(null);
   const [modes, setModes] = useState<string[]>([]);
   const [resumeName, setResumeName] = useState("");
   const [gender, setGender] = useState("");
@@ -272,6 +280,7 @@ export function ApplyJob({
   useEffect(() => {
     const query = skill.trim();
     if (!shown || !query || skills.length >= maxSkills) {
+      skillSearchId.current += 1;
       setSkillMatches([]);
       setSkillsOpen(false);
       return;
@@ -301,6 +310,57 @@ export function ApplyJob({
     return () => clearTimeout(timer);
   }, [skill, shown, skills]);
 
+  useEffect(() => {
+    const query = languageQuery.trim();
+    if (!shown || !query) {
+      languageSearchId.current += 1;
+      setLanguageMatches([]);
+      setLanguagesOpen(false);
+      return;
+    }
+
+    const id = ++languageSearchId.current;
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({ search: query, limit: "10" });
+      fetch(`/api/languages?${params}`)
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body: { data?: { name?: string; label?: string }[] } | null) => {
+          if (languageSearchId.current !== id) return;
+          const chosen = new Set(spoken.map((item) => item.toLowerCase()));
+          const matches = (body?.data ?? [])
+            .map((item) => (item.label || item.name || "").trim())
+            .filter((name, index, all) => name && !chosen.has(name.toLowerCase()) && all.findIndex((item) => item.toLowerCase() === name.toLowerCase()) === index);
+          setLanguageMatches(matches);
+          setLanguagesOpen(matches.length > 0);
+        })
+        .catch(() => {
+          if (languageSearchId.current !== id) return;
+          setLanguageMatches([]);
+          setLanguagesOpen(false);
+        });
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [languageQuery, shown, spoken]);
+
+  useEffect(() => {
+    if (!shown) return;
+    function closeOnOutsideClick(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (skillFieldRef.current && !skillFieldRef.current.contains(target)) {
+        skillSearchId.current += 1;
+        setSkillsOpen(false);
+      }
+      if (languageFieldRef.current && !languageFieldRef.current.contains(target)) {
+        languageSearchId.current += 1;
+        setLanguagesOpen(false);
+      }
+    }
+    window.addEventListener("pointerdown", closeOnOutsideClick, true);
+    return () => window.removeEventListener("pointerdown", closeOnOutsideClick, true);
+  }, [shown]);
+
   if (!open) {
     return (
       <span className="inline-flex h-11 shrink-0 items-center justify-center rounded-[6px] bg-neutral-100 px-4 text-[13px] font-medium text-neutral-400">
@@ -315,6 +375,7 @@ export function ApplyJob({
     setSkills((current) =>
       current.length >= maxSkills || current.some((item) => item.toLowerCase() === next.toLowerCase()) ? current : [...current, next],
     );
+    skillSearchId.current += 1;
     setSkill("");
     setSkillMatches([]);
     setSkillsOpen(false);
@@ -331,7 +392,9 @@ export function ApplyJob({
     const dateOfBirth = String(form.get("dateOfBirth") ?? "");
     const gender = String(form.get("gender") ?? "");
     const highestQualification = String(form.get("highestQualification") ?? "");
-    const currentLocation = String(form.get("currentLocation") ?? "").trim();
+    const addressLine1 = String(form.get("addressLine1") ?? "").trim();
+    const addressLine2 = String(form.get("addressLine2") ?? "").trim();
+    const pin = String(form.get("pin") ?? "").replace(/\D/g, "").slice(0, 6);
     const years = String(form.get("experienceYears") ?? "").trim();
     const months = String(form.get("experienceMonths") ?? "").trim();
     const resume = form.get("resume");
@@ -345,7 +408,8 @@ export function ApplyJob({
     if (!dateOfBirth) return setError("Date of birth is required");
     if (!gender) return setError("Gender is required");
     if (!highestQualification) return setError("Highest qualification is required");
-    if (!currentLocation) return setError("Current location is required");
+    if (!addressLine1) return setError("Address line 1 is required");
+    if (!/^\d{6}$/.test(pin)) return setError("Enter a valid 6-digit PIN");
     if (!years && !months) return setError("Experience is required");
     if (!skills.length) return setError("At least one skill is required");
     if (skills.length > maxSkills) return setError("You can add up to 20 skills");
@@ -363,7 +427,10 @@ export function ApplyJob({
       dateOfBirth,
       gender: gender.charAt(0).toUpperCase() + gender.slice(1),
       highestQualification,
-      currentLocationDetails: currentLocation,
+      addressLine1,
+      ...(addressLine2 ? { addressLine2 } : {}),
+      pin,
+      currentLocationDetails: [addressLine1, addressLine2, pin].filter(Boolean).join(", "),
       spokenLanguages: spoken,
       totalExperienceYears: years ? Number(years) : 0,
       totalExperienceMonths: months ? Number(months) : 0,
@@ -404,7 +471,9 @@ export function ApplyJob({
           gender,
           aadharNumber: aadhar,
           highestQualification,
-          currentLocation,
+          addressLine1,
+          addressLine2,
+          pin,
           experienceYears: years,
           experienceMonths: months,
           skills,
@@ -441,8 +510,10 @@ export function ApplyJob({
     setSkill("");
     setSkillMatches([]);
     setSkillsOpen(false);
-    setResumeName("");
+    setLanguageQuery("");
+    setLanguageMatches([]);
     setLanguagesOpen(false);
+    setResumeName("");
     setResult(null);
     setError("");
     setSubmitting(false);
@@ -633,8 +704,26 @@ export function ApplyJob({
                         onChange={(option) => setQualification(option?.value ?? "")}
                       />
                     </Field>
-                    <Field label="Current Location" required className="sm:col-span-2">
-                      <input name="currentLocation" placeholder="Enter location" defaultValue={draft?.currentLocation ?? ""} className={field} />
+                    <Field label="Address line 1" required className="sm:col-span-2">
+                      <input name="addressLine1" placeholder="Ex: 12, MG Road" defaultValue={draft?.addressLine1 ?? ""} className={field} />
+                    </Field>
+                    <Field label="Address line 2">
+                      <input name="addressLine2" placeholder="Ex: Apartment, area" defaultValue={draft?.addressLine2 ?? ""} className={field} />
+                    </Field>
+                    <Field label="PIN" required>
+                      <input
+                        name="pin"
+                        inputMode="numeric"
+                        maxLength={6}
+                        placeholder="Ex: 560001"
+                        defaultValue={draft?.pin ?? ""}
+                        onInput={(event) => {
+                          keepDigits(event);
+                          const input = event.currentTarget;
+                          if (input.value.length > 6) input.value = input.value.slice(0, 6);
+                        }}
+                        className={field}
+                      />
                     </Field>
                     <fieldset className="sm:col-span-2">
                       <legend className="text-sm font-medium text-neutral-700">
@@ -677,7 +766,7 @@ export function ApplyJob({
                       <span className="block text-sm font-medium text-neutral-700">
                         Skills<span className="text-red-500"> *</span>
                       </span>
-                      <div className="relative mt-2">
+                      <div ref={skillFieldRef} className="relative mt-2">
                         <input
                           value={skill}
                           role="combobox"
@@ -685,12 +774,24 @@ export function ApplyJob({
                           aria-autocomplete="list"
                           disabled={skills.length >= maxSkills}
                           onChange={(event) => setSkill(event.target.value)}
+                          onFocus={() => {
+                            if (skill.trim() && skillMatches.length && skills.length < maxSkills) setSkillsOpen(true);
+                          }}
+                          onBlur={(event) => {
+                            const next = event.relatedTarget;
+                            if (next instanceof Node && skillFieldRef.current?.contains(next)) return;
+                            skillSearchId.current += 1;
+                            setSkillsOpen(false);
+                          }}
                           onKeyDown={(event) => {
                             if (event.key === "Enter") {
                               event.preventDefault();
                               addSkill();
                             }
-                            if (event.key === "Escape") setSkillsOpen(false);
+                            if (event.key === "Escape") {
+                              skillSearchId.current += 1;
+                              setSkillsOpen(false);
+                            }
                           }}
                           placeholder="Ex: MS Excel"
                           className="h-10 w-full rounded-md border border-neutral-200 px-3 pr-20 text-sm outline-none placeholder:text-neutral-400 focus:border-neutral-300 disabled:bg-neutral-50 disabled:text-neutral-400"
@@ -709,6 +810,7 @@ export function ApplyJob({
                               <li key={name}>
                                 <button
                                   type="button"
+                                  onMouseDown={(event) => event.preventDefault()}
                                   onClick={() => addSkill(name)}
                                   className="block w-full cursor-pointer px-3 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-50"
                                 >
@@ -762,41 +864,85 @@ export function ApplyJob({
                         />
                       </span>
                     </label>
-                    <div className="relative sm:col-span-2">
+                    <div className="sm:col-span-2">
                       <span className="block text-sm font-medium text-neutral-700">
                         Spoken Languages<span className="text-red-500"> *</span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setLanguagesOpen((open) => !open)}
-                        className="mt-2 flex h-10 w-full cursor-pointer items-center justify-between rounded-md border border-neutral-200 px-3 text-left text-sm text-neutral-500"
-                      >
-                        <span className={spoken.length ? "text-neutral-950" : ""}>
-                          {spoken.length ? spoken.join(", ") : "Select languages"}
-                        </span>
-                        <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden="true">
-                          <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" />
-                        </svg>
-                      </button>
-                      {languagesOpen ? (
-                        <ul className="absolute z-10 mt-1 max-h-52 w-full overflow-auto rounded-md border border-neutral-200 bg-white py-1 shadow-lg">
-                          {languages.map((language) => (
-                            <li key={language}>
-                              <label className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm text-neutral-800 hover:bg-neutral-50">
-                                <input
-                                  type="checkbox"
-                                  checked={spoken.includes(language)}
-                                  onChange={(event) =>
-                                    setSpoken((current) =>
-                                      event.target.checked
-                                        ? [...current, language]
-                                        : current.filter((item) => item !== language),
-                                    )
-                                  }
-                                  className="accent-[#ea6a4e]"
-                                />
-                                {language}
-                              </label>
+                      <div ref={languageFieldRef} className="relative mt-2">
+                        <input
+                          value={languageQuery}
+                          role="combobox"
+                          aria-expanded={languagesOpen}
+                          aria-autocomplete="list"
+                          onChange={(event) => setLanguageQuery(event.target.value)}
+                          onFocus={() => {
+                            if (languageQuery.trim() && languageMatches.length) setLanguagesOpen(true);
+                          }}
+                          onBlur={(event) => {
+                            const next = event.relatedTarget;
+                            if (next instanceof Node && languageFieldRef.current?.contains(next)) return;
+                            languageSearchId.current += 1;
+                            setLanguagesOpen(false);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              const match = languageMatches[0];
+                              if (!match) return;
+                              languageSearchId.current += 1;
+                              setSpoken((current) => (current.some((item) => item.toLowerCase() === match.toLowerCase()) ? current : [...current, match]));
+                              setLanguageQuery("");
+                              setLanguageMatches([]);
+                              setLanguagesOpen(false);
+                            }
+                            if (event.key === "Escape") {
+                              languageSearchId.current += 1;
+                              setLanguagesOpen(false);
+                            }
+                          }}
+                          placeholder="Ex: English"
+                          className="h-10 w-full rounded-md border border-neutral-200 px-3 text-sm outline-none placeholder:text-neutral-400 focus:border-neutral-300"
+                        />
+                        {languagesOpen ? (
+                          <ul className="absolute z-20 mt-1 max-h-52 w-full overflow-auto rounded-md border border-neutral-200 bg-white py-1 shadow-lg">
+                            {languageMatches.map((name) => (
+                              <li key={name}>
+                                <button
+                                  type="button"
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onClick={() => {
+                                    languageSearchId.current += 1;
+                                    setSpoken((current) => (current.some((item) => item.toLowerCase() === name.toLowerCase()) ? current : [...current, name]));
+                                    setLanguageQuery("");
+                                    setLanguageMatches([]);
+                                    setLanguagesOpen(false);
+                                  }}
+                                  className="block w-full cursor-pointer px-3 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-50"
+                                >
+                                  {name}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </div>
+                      {spoken.length ? (
+                        <ul className="mt-2 flex flex-wrap gap-2">
+                          {spoken.map((name) => (
+                            <li key={name}>
+                              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-1 pr-1.5 pl-3 text-sm text-neutral-800">
+                                <span className="min-w-0 wrap-anywhere">{name}</span>
+                                <button
+                                  type="button"
+                                  aria-label={`Remove ${name}`}
+                                  onClick={() => setSpoken((current) => current.filter((item) => item !== name))}
+                                  className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-200 hover:text-neutral-950"
+                                >
+                                  <svg viewBox="0 0 16 16" className="size-3" aria-hidden="true">
+                                    <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                                  </svg>
+                                </button>
+                              </span>
                             </li>
                           ))}
                         </ul>

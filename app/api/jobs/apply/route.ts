@@ -25,6 +25,9 @@ type ApplyBody = {
   gender: string;
   aadharNumber?: string;
   highestQualification: string;
+  addressLine1: string;
+  addressLine2?: string;
+  pin: string;
   currentLocationDetails: string;
   spokenLanguages: string[];
   totalExperienceYears: number;
@@ -56,13 +59,19 @@ function application(body: ApplyBody, global: boolean): ApplyBody | null {
     dateOfBirth: String(body.dateOfBirth ?? ""),
     gender: String(body.gender ?? ""),
     highestQualification: String(body.highestQualification ?? ""),
-    currentLocationDetails: String(body.currentLocationDetails ?? "").trim(),
+    addressLine1: String(body.addressLine1 ?? "").trim(),
+    pin: String(body.pin ?? "").replace(/\D/g, ""),
+    currentLocationDetails: "",
     spokenLanguages,
     totalExperienceYears: Number(body.totalExperienceYears) || 0,
     totalExperienceMonths: Number(body.totalExperienceMonths) || 0,
     skills,
     isExternalJob: body.isExternalJob === true,
   };
+  if (!application.addressLine1 || !/^\d{6}$/.test(application.pin)) return null;
+  const addressLine2 = String(body.addressLine2 ?? "").trim();
+  if (addressLine2) application.addressLine2 = addressLine2;
+  application.currentLocationDetails = [application.addressLine1, addressLine2, application.pin].filter(Boolean).join(", ");
   if (!global && workMode) application.workMode = workMode;
   const phoneCode = String(body.phoneCode ?? "").trim();
   if (phoneCode && !/^\+\d{1,4}$/.test(phoneCode)) return null;
@@ -109,6 +118,9 @@ export async function POST(request: Request) {
           form.append("gender", body.gender);
           if (body.aadharNumber) form.append("aadharNumber", body.aadharNumber);
           form.append("highestQualification", body.highestQualification);
+          form.append("addressLine1", body.addressLine1);
+          if (body.addressLine2) form.append("addressLine2", body.addressLine2);
+          form.append("pin", body.pin);
           form.append("currentLocationDetails", body.currentLocationDetails);
           form.append("spokenLanguages", JSON.stringify(body.spokenLanguages));
           form.append("totalExperienceYears", String(body.totalExperienceYears));
