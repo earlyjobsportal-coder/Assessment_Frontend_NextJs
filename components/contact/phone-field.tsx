@@ -61,9 +61,8 @@ function toCountryOption(country: CountryRecord): CountryCodeOption | null {
 }
 
 async function fetchCountries(search?: string) {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ limit: "10" });
   if (search) params.set("search", search);
-  else params.set("limit", "10");
   const response = await fetch(`/api/countries?${params}`);
   if (!response.ok) throw new Error("Country request failed");
   const body = (await response.json()) as CountriesResponse;
@@ -84,7 +83,9 @@ function loadDefaultCountries() {
   return defaultCountriesRequest;
 }
 
-function loadCountryOptions(input: string) {
+export const indiaCountryCode: CountryCodeOption = option("IN", "India", "+91");
+
+export function loadCountryOptions(input: string) {
   const query = input.trim();
   if (!query) return loadDefaultCountries();
 

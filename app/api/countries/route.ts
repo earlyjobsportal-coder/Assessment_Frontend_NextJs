@@ -3,9 +3,11 @@ import { portalApiUrl } from "@/lib/portal-api";
 
 export async function GET(request: Request) {
   const search = new URL(request.url).searchParams.get("search")?.trim() ?? "";
+  const requestedLimit = Number(new URL(request.url).searchParams.get("limit"));
+  const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(Math.trunc(requestedLimit), 1), 50) : 10;
   const upstream = new URL(portalApiUrl("/global/countries"));
+  upstream.searchParams.set("limit", String(limit));
   if (search) upstream.searchParams.set("search", search);
-  else upstream.searchParams.set("limit", "10");
 
   try {
     const response = await fetch(upstream);

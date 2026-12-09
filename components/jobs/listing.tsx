@@ -23,9 +23,14 @@ export type JobListing = {
 
 const meta = "max-w-full truncate rounded-full bg-neutral-100 px-2.5 py-1 text-[11px] font-medium text-neutral-700 lg:max-w-56";
 
-export function JobListingCard({ job }: { job: JobListing }) {
+function withListReturn(href: string, returnTo?: string) {
+  if (!returnTo || !returnTo.startsWith("/jobs") || returnTo.startsWith("/jobs/")) return href;
+  return `${href}${href.includes("?") ? "&" : "?"}from=${encodeURIComponent(returnTo)}`;
+}
+
+export function JobListingCard({ job, returnTo }: { job: JobListing; returnTo?: string }) {
   if (job.empty) {
-    const href = /^[a-f0-9]{24}$/i.test(job.jobId) ? globalJobHref(job) : "";
+    const href = /^[a-f0-9]{24}$/i.test(job.jobId) ? withListReturn(globalJobHref(job), returnTo) : "";
     const details = [job.location, job.type, job.mode, job.experience, job.openings].filter(Boolean);
     const summary = (
       <>
@@ -73,7 +78,7 @@ export function JobListingCard({ job }: { job: JobListing }) {
     );
   }
 
-  const href = jobNavHref(job);
+  const href = withListReturn(jobNavHref(job), returnTo);
   const details = [job.location, job.type, job.mode, job.experience, job.openings];
 
   return (
