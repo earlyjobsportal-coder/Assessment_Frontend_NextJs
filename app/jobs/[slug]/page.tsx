@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { ApplyJob } from "@/components/jobs/apply-job";
+import { BackToJobs } from "@/components/jobs/back-to-jobs";
 import { CleanJobUrl } from "@/components/jobs/clean-job-url";
 import { JsonLd } from "@/components/json-ld";
 import { CompanyLogo } from "@/components/jobs/company-logo";
@@ -61,9 +63,9 @@ function InstagramIcon() {
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <dt className="text-neutral-500">{label}</dt>
-      <dd className="text-right font-medium text-neutral-950">{value}</dd>
+    <div className="flex min-w-0 items-start justify-between gap-3">
+      <dt className="shrink-0 text-neutral-500">{label}</dt>
+      <dd className="min-w-0 text-right font-medium wrap-anywhere text-neutral-950">{value}</dd>
     </div>
   );
 }
@@ -170,6 +172,12 @@ export default async function JobPage({
       <CleanJobUrl path={`/jobs/${canonical}`} />
       {posting ? <JsonLd data={posting} /> : null}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="relative">
+      <div className="relative z-10 mb-4 xl:absolute xl:top-0 xl:right-full xl:mb-0 xl:mr-3">
+        <Suspense fallback={<span className="inline-flex size-11" />}>
+          <BackToJobs />
+        </Suspense>
+      </div>
       <article className="rounded-2xl bg-white p-5 shadow-[0_10px_40px_rgba(23,23,23,0.06)] ring-1 ring-black/[0.05] sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-4">
@@ -223,8 +231,9 @@ export default async function JobPage({
           </ul>
         ) : null}
       </article>
-      <div className="filters-scroll flex flex-col gap-3 p-[5px] lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:z-20 lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:self-start lg:overflow-y-auto">
-      <aside className="rounded-2xl bg-white p-3 shadow-[0_10px_40px_rgba(23,23,23,0.06)] ring-1 ring-black/[0.05]">
+      </div>
+      <div className="filters-scroll flex min-w-0 flex-col gap-3 p-[5px] lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:z-20 lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:self-start lg:overflow-y-auto">
+      <aside className="min-w-0 overflow-hidden rounded-2xl bg-white p-3 shadow-[0_10px_40px_rgba(23,23,23,0.06)] ring-1 ring-black/[0.05]">
         {job.updates === "linkedin" ? (
           <a
             href="https://www.linkedin.com/company/earlyjobs"

@@ -6,8 +6,11 @@ import { useEffect } from "react";
 export function CleanJobUrl({ path }: { path: string }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!window.location.search.includes("jid=")) return;
-    window.history.replaceState(window.history.state, "", path);
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("jid")) return;
+    params.delete("jid");
+    const query = params.toString();
+    window.history.replaceState(window.history.state, "", query ? `${path}?${query}` : path);
   }, [path]);
 
   return null;

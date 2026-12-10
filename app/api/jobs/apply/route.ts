@@ -20,16 +20,20 @@ type ApplyBody = {
   email: string;
   fatherName: string;
   phone: string;
+  phoneCode?: string;
   dateOfBirth: string;
   gender: string;
   aadharNumber?: string;
   highestQualification: string;
+  addressLine1: string;
+  addressLine2?: string;
+  pin: string;
   currentLocationDetails: string;
   spokenLanguages: string[];
   totalExperienceYears: number;
   totalExperienceMonths: number;
   skills: string[];
-  workMode: string[];
+  workMode?: string[];
   isExternalJob: boolean;
 };
 
@@ -37,13 +41,14 @@ function asStringList(value: unknown) {
   return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : null;
 }
 
-function application(body: ApplyBody): ApplyBody | null {
+function application(body: ApplyBody, global: boolean): ApplyBody | null {
   if (!body || typeof body !== "object") return null;
   if (!isPublicJobId(body.jobId ?? "")) return null;
   const spokenLanguages = asStringList(body.spokenLanguages);
   const skills = asStringList(body.skills);
   const workMode = asStringList(body.workMode);
-  if (!spokenLanguages || !skills || !workMode) return null;
+  if (!spokenLanguages || !skills) return null;
+  if (!global && !workMode) return null;
 
   const application: ApplyBody = {
     jobId: body.jobId,
@@ -54,14 +59,23 @@ function application(body: ApplyBody): ApplyBody | null {
     dateOfBirth: String(body.dateOfBirth ?? ""),
     gender: String(body.gender ?? ""),
     highestQualification: String(body.highestQualification ?? ""),
-    currentLocationDetails: String(body.currentLocationDetails ?? "").trim(),
+    addressLine1: String(body.addressLine1 ?? "").trim(),
+    pin: String(body.pin ?? "").replace(/\D/g, ""),
+    currentLocationDetails: "",
     spokenLanguages,
     totalExperienceYears: Number(body.totalExperienceYears) || 0,
     totalExperienceMonths: Number(body.totalExperienceMonths) || 0,
     skills,
-    workMode,
     isExternalJob: body.isExternalJob === true,
   };
+  if (!application.addressLine1 || !/^\d{6}$/.test(application.pin)) return null;
+  const addressLine2 = String(body.addressLine2 ?? "").trim();
+  if (addressLine2) application.addressLine2 = addressLine2;
+  application.currentLocationDetails = [application.addressLine1, addressLine2, application.pin].filter(Boolean).join(", ");
+  if (!global && workMode) application.workMode = workMode;
+  const phoneCode = String(body.phoneCode ?? "").trim();
+  if (phoneCode && !/^\+\d{1,4}$/.test(phoneCode)) return null;
+  if (phoneCode) application.phoneCode = phoneCode;
   const aadhar = String(body.aadharNumber ?? "").trim();
   if (aadhar) application.aadharNumber = aadhar;
   return application;
@@ -76,7 +90,8 @@ export async function POST(request: Request) {
   } catch {
     parsed = null;
   }
-  const body = application(parsed as ApplyBody);
+  const global = new URL(request.url).searchParams.get("global") === "1";
+  const body = application(parsed as ApplyBody, global);
   if (!body) return NextResponse.json({ error: "Invalid application" }, { status: 400 });
 
   const resume = incoming?.get("resume");
@@ -85,7 +100,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Resume must be 3MB or smaller" }, { status: 400 });
   }
 
-  const endpoint = new URL(request.url).searchParams.get("global") === "1" ? GLOBAL_APPLY_ENDPOINT : APPLY_ENDPOINT;
+  const endpoint = global ? GLOBAL_APPLY_ENDPOINT : APPLY_ENDPOINT;
 
   const response = file
     ? await fetch(endpoint, {
@@ -98,16 +113,20 @@ export async function POST(request: Request) {
           form.append("email", body.email);
           form.append("fatherName", body.fatherName);
           form.append("phone", body.phone);
+          if (body.phoneCode) form.append("phoneCode", body.phoneCode);
           form.append("dateOfBirth", body.dateOfBirth);
           form.append("gender", body.gender);
           if (body.aadharNumber) form.append("aadharNumber", body.aadharNumber);
           form.append("highestQualification", body.highestQualification);
+          form.append("addressLine1", body.addressLine1);
+          if (body.addressLine2) form.append("addressLine2", body.addressLine2);
+          form.append("pin", body.pin);
           form.append("currentLocationDetails", body.currentLocationDetails);
           form.append("spokenLanguages", JSON.stringify(body.spokenLanguages));
           form.append("totalExperienceYears", String(body.totalExperienceYears));
           form.append("totalExperienceMonths", String(body.totalExperienceMonths));
           form.append("skills", JSON.stringify(body.skills));
-          form.append("workMode", JSON.stringify(body.workMode));
+          if (body.workMode) form.append("workMode", JSON.stringify(body.workMode));
           form.append("isExternalJob", String(body.isExternalJob));
           form.append("resume", file);
           return form;
