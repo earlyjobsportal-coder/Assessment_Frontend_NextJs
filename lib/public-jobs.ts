@@ -439,7 +439,7 @@ type PublicJobRecord = {
   skills?: string[] | string;
   qualification?: string[] | string;
   education_requirements?: string[] | string;
-  keywords?: { keyword?: string; isShared?: boolean }[] | string[];
+  keywords?: { keyword?: string; isShared?: boolean }[] | string[] | string;
   hiring_need?: string;
   shift_timings?: string;
   isActive?: boolean;
@@ -492,9 +492,12 @@ function asStringList(value: string[] | string | undefined | null) {
 }
 
 function keywordLabels(keywords: PublicJobRecord["keywords"]): JobKeyword[] {
-  if (!keywords?.length) return [];
+  if (!keywords) return [];
+  // Job postings send one comma-separated string; legacy jobs send an array.
+  const items = typeof keywords === "string" ? keywords.split(",") : keywords;
+  if (!items.length) return [];
   const labels: JobKeyword[] = [];
-  for (const item of keywords) {
+  for (const item of items) {
     const shared = typeof item !== "string" && Boolean(item.isShared);
     const raw = (typeof item === "string" ? item : item.keyword) ?? "";
     const lines = raw
