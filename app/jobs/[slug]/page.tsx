@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { ApplyJob } from "@/components/jobs/apply-job";
+import { BackToJobs } from "@/components/jobs/back-to-jobs";
 import { CleanJobUrl } from "@/components/jobs/clean-job-url";
 import { JsonLd } from "@/components/json-ld";
 import { CompanyLogo } from "@/components/jobs/company-logo";
@@ -11,6 +13,8 @@ import {
   jobPostingSchema,
   seoCityLabel,
 } from "@/lib/job-posting";
+import { GlobalJobPage } from "@/components/jobs/global-job-page";
+import { getGlobalPublicJob, globalJobIdFromSlug } from "@/lib/global-job";
 import { jobHref, jobNavHref, jobSlug } from "@/lib/job-path";
 import { pageMetadata } from "@/lib/page-metadata";
 import { getPublicJob, jobsPageHref, resolveJobIdFromSlug } from "@/lib/public-jobs";
@@ -59,9 +63,9 @@ function InstagramIcon() {
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <dt className="text-neutral-500">{label}</dt>
-      <dd className="text-right font-medium text-neutral-950">{value}</dd>
+    <div className="flex min-w-0 items-start justify-between gap-3">
+      <dt className="shrink-0 text-neutral-500">{label}</dt>
+      <dd className="min-w-0 text-right font-medium wrap-anywhere text-neutral-950">{value}</dd>
     </div>
   );
 }
@@ -87,7 +91,24 @@ export async function generateMetadata({
   // burns Fluid CPU on every Googlebot hit. Slug/shortId resolve is enough.
   const jobId = await resolveJobIdFromSlug(slug);
   const job = jobId ? await getPublicJob(jobId) : null;
-  if (!job) return { title: { absolute: "Job | EarlyJobs" }, robots: { index: false, follow: false } };
+  if (!job) {
+    const globalId = globalJobIdFromSlug(slug);
+    const globalJob = globalId ? await getGlobalPublicJob(globalId) : null;
+    if (!globalJob) return { title: { absolute: "Job | EarlyJobs" }, robots: { index: false, follow: false } };
+    const description = (globalJob.description || globalJob.companyDescription || globalJob.title).replace(/\s+/g, " ").slice(0, 160);
+    return pageMetadata({
+      path: globalJob.path,
+      title: `${globalJob.title} | EarlyJobs`,
+      description,
+      ogTitle: globalJob.title,
+      ogDescription: description,
+      image: globalJob.logoUrl || "/images/logo.png",
+      imageAlt: globalJob.company || globalJob.title,
+      twitterTitle: globalJob.title,
+      twitterDescription: description,
+      twitterCard: globalJob.logoUrl ? "summary_large_image" : "summary",
+    });
+  }
   const role = cleanJobTitle(job.title, job.baseTitle, job.city, seoCityLabel(job));
   const city = seoCityLabel(job);
   const metaTitle = city ? `${role} Jobs in ${city} | EarlyJobs` : `${role} Jobs | EarlyJobs`;
@@ -124,7 +145,14 @@ export default async function JobPage({
   const { slug } = await params;
   const jobId = await resolveJobIdFromSlug(slug);
   const job = jobId ? await getPublicJob(jobId) : null;
-  if (!job) notFound();
+  if (!job) {
+    const globalId = globalJobIdFromSlug(slug);
+    const globalJob = globalId ? await getGlobalPublicJob(globalId) : null;
+    if (!globalJob) notFound();
+    const canonical = globalJob.path.slice("/jobs/".length);
+    if (slug !== canonical) redirect(globalJob.path);
+    return <GlobalJobPage job={globalJob} />;
+  }
 
   const canonical = jobSlug(job);
   // Only rewrite mistyped/legacy path segments. CleanJobUrl strips leftover ?jid=.
@@ -144,12 +172,16 @@ export default async function JobPage({
       <CleanJobUrl path={`/jobs/${canonical}`} />
       {posting ? <JsonLd data={posting} /> : null}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="relative">
+      <div className="relative z-10 mb-4 xl:absolute xl:top-0 xl:right-full xl:mb-0 xl:mr-3">
+        <Suspense fallback={<span className="inline-flex size-11" />}>
+          <BackToJobs />
+        </Suspense>
+      </div>
       <article className="rounded-2xl bg-white p-5 shadow-[0_10px_40px_rgba(23,23,23,0.06)] ring-1 ring-black/[0.05] sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-4">
-            {job.logoUrl ? (
-              <img src={job.logoUrl} alt="" className="size-12 shrink-0 rounded-xl object-cover ring-1 ring-black/[0.06]" />
-            ) : null}
+            <CompanyLogo src={job.logoUrl} name={job.company} className="size-12 shrink-0 rounded-xl" />
             <div className="min-w-0">
               <p className="text-[11px] font-medium tracking-[0.14em] text-neutral-400 uppercase">{job.company}</p>
               <h1 className="mt-1 text-[22px] font-medium leading-tight tracking-[-0.03em] text-neutral-950">{job.title}</h1>
@@ -199,8 +231,9 @@ export default async function JobPage({
           </ul>
         ) : null}
       </article>
-      <div className="filters-scroll flex flex-col gap-3 p-[5px] lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:z-20 lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:self-start lg:overflow-y-auto">
-      <aside className="rounded-2xl bg-white p-3 shadow-[0_10px_40px_rgba(23,23,23,0.06)] ring-1 ring-black/[0.05]">
+      </div>
+      <div className="filters-scroll flex min-w-0 flex-col gap-3 p-[5px] lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:z-20 lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:self-start lg:overflow-y-auto">
+      <aside className="min-w-0 overflow-hidden rounded-2xl bg-white p-3 shadow-[0_10px_40px_rgba(23,23,23,0.06)] ring-1 ring-black/[0.05]">
         {job.updates === "linkedin" ? (
           <a
             href="https://www.linkedin.com/company/earlyjobs"
@@ -243,7 +276,7 @@ export default async function JobPage({
                   prefetch={false}
                   className="flex h-[70px] cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl px-2.5 py-2 ring-1 ring-black/[0.06] transition-colors hover:bg-neutral-50"
                 >
-                  <CompanyLogo src={item.logoUrl} />
+                  <CompanyLogo src={item.logoUrl} name={item.company} />
                   <span className="min-w-0">
                     <span className="block truncate text-[13px] font-medium text-neutral-950">{item.title}</span>
                     <span className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-neutral-500">

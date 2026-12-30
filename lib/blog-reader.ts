@@ -1,6 +1,6 @@
 export const BLOG_READER_SAVED_KEY = "earlyjobs.blogReaderSaved";
 
-export type BlogReaderIntent = "job" | "hiring";
+export type BlogReaderIntent = "job" | "hiring" | "others";
 
 export type BlogReaderPayload = {
   name: string;
@@ -9,6 +9,7 @@ export type BlogReaderPayload = {
   email: string;
   slug: string;
   intent: BlogReaderIntent;
+  origin: "earlyjobs";
 };
 
 export function hasSavedBlogReader() {
