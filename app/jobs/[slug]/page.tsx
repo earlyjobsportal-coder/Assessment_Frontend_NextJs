@@ -160,7 +160,7 @@ export default async function JobPage({
     redirect(`/jobs/${canonical}`);
   }
 
-  // UI: arranged sections. Schema: plain prose from job.description only.
+  // UI: arranged sections. Schema: HTML JobPosting description.
   const descriptionHtml = sanitizeHtml(arrangeJobDescriptionForUi(job));
   const posting = jobPostingSchema(job);
   const chips = [job.location, job.type, job.mode, job.experience, job.openings, job.category, job.hiringNeed, job.shift].filter(
